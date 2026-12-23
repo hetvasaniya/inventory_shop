@@ -501,7 +501,14 @@ const createEmployee = async (req, res, next) => {
   try {
     const { name, email, password, phone } = req.body;
 
-    const existing = await User.findOne({ email: email.toLowerCase() });
+    if (!name || !email || !password) {
+      return res.status(400).json({
+        success: false,
+        message: 'Name, email, and password are required.',
+      });
+    }
+
+    const existing = await User.findOne({ email: email.toLowerCase().trim() });
     if (existing) {
       return res.status(409).json({
         success: false,
@@ -510,9 +517,9 @@ const createEmployee = async (req, res, next) => {
     }
 
     const employee = await User.create({
-      name,
-      email: email.toLowerCase(),
-      phone: phone || '',
+      name: name.trim(),
+      email: email.toLowerCase().trim(),
+      phone: phone ? phone.trim() : '',
       passwordHash: password,
       role: 'employee',
       shop: req.user.shop,

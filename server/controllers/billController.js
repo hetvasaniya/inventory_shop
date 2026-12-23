@@ -282,14 +282,36 @@ const getBills = async (req, res, next) => {
 
     const skip = (parseInt(page) - 1) * parseInt(limit);
 
-    const [bills, total] = await Promise.all([
+    const [bills, total, aggregated] = await Promise.all([
       Bill.find(query)
         .populate('billedBy', 'name')
         .sort({ [sortBy]: sortOrder === 'asc' ? 1 : -1 })
         .skip(skip)
         .limit(parseInt(limit)),
       Bill.countDocuments(query),
+      Bill.aggregate([
+        { $match: query },
+        {
+          $group: {
+            _id: null,
+            totalRevenue: { $sum: '$grandTotal' },
+            totalDiscount: { $sum: '$discount' },
+            totalGst: { $sum: '$totalGst' },
+            totalItems: { $sum: { $sum: '$items.quantity' } },
+          },
+        },
+      ]),
     ]);
+
+    const filterTotals = aggregated[0]
+      ? {
+          totalRevenue: Math.round((aggregated[0].totalRevenue || 0) * 100) / 100,
+          totalDiscount: Math.round((aggregated[0].totalDiscount || 0) * 100) / 100,
+          totalGst: Math.round((aggregated[0].totalGst || 0) * 100) / 100,
+          totalItems: aggregated[0].totalItems || 0,
+          billCount: total,
+        }
+      : { totalRevenue: 0, totalDiscount: 0, totalGst: 0, totalItems: 0, billCount: 0 };
 
     res.json({
       success: true,
@@ -300,6 +322,7 @@ const getBills = async (req, res, next) => {
         limit: parseInt(limit),
         pages: Math.ceil(total / parseInt(limit)),
       },
+      filterTotals,
     });
   } catch (error) {
     next(error);
@@ -446,6 +469,106 @@ const shareBillWhatsApp = async (req, res, next) => {
 };
 
 /**
+ * GET /api/bills/customers
+ * Read-only customer directory & purchase summaries aggregated from Bill records.
+ * Query: ?search=term
+ */
+const getCustomers = async (req, res, next) => {
+  try {
+    const shopId = req.user.shop;
+    const { search = '' } = req.query;
+
+    const bills = await Bill.find({ shop: shopId })
+      .sort({ createdAt: -1 })
+      .select('billNumber items grandTotal createdAt customer')
+      .lean();
+
+    const customerMap = new Map();
+
+    bills.forEach((bill) => {
+      const rawName = (bill.customer?.name || 'Walk-in Customer').trim();
+      const rawPhone = (bill.customer?.phone || '').trim();
+      const rawEmail = (bill.customer?.email || '').trim().toLowerCase();
+
+      // Group primarily by phone when present, else by email, else by name
+      const key = rawPhone
+        ? `phone:${rawPhone}`
+        : rawEmail
+        ? `email:${rawEmail}`
+        : `name:${rawName.toLowerCase()}`;
+
+      const itemQty = (bill.items || []).reduce((acc, it) => acc + (it.quantity || 0), 0);
+
+      if (!customerMap.has(key)) {
+        customerMap.set(key, {
+          customerKey: key,
+          name: rawName || 'Walk-in Customer',
+          phone: rawPhone,
+          email: rawEmail,
+          totalOrders: 0,
+          totalSpent: 0,
+          totalItems: 0,
+          lastPurchaseDate: bill.createdAt,
+          firstPurchaseDate: bill.createdAt,
+          recentBills: [],
+        });
+      }
+
+      const entry = customerMap.get(key);
+      entry.totalOrders += 1;
+      entry.totalSpent += bill.grandTotal || 0;
+      entry.totalItems += itemQty;
+      if (new Date(bill.createdAt) > new Date(entry.lastPurchaseDate)) {
+        entry.lastPurchaseDate = bill.createdAt;
+      }
+      if (new Date(bill.createdAt) < new Date(entry.firstPurchaseDate)) {
+        entry.firstPurchaseDate = bill.createdAt;
+      }
+      if (!entry.email && rawEmail) entry.email = rawEmail;
+      if (!entry.phone && rawPhone) entry.phone = rawPhone;
+      if (entry.name === 'Walk-in Customer' && rawName && rawName !== 'Walk-in Customer') {
+        entry.name = rawName;
+      }
+      if (entry.recentBills.length < 10) {
+        entry.recentBills.push({
+          _id: bill._id,
+          billNumber: bill.billNumber,
+          grandTotal: Math.round((bill.grandTotal || 0) * 100) / 100,
+          createdAt: bill.createdAt,
+          itemsCount: itemQty,
+        });
+      }
+    });
+
+    let customers = Array.from(customerMap.values()).map((c) => ({
+      ...c,
+      totalSpent: Math.round(c.totalSpent * 100) / 100,
+      avgOrderValue: c.totalOrders > 0 ? Math.round((c.totalSpent / c.totalOrders) * 100) / 100 : 0,
+    }));
+
+    if (search.trim()) {
+      const q = search.trim().toLowerCase();
+      customers = customers.filter(
+        (c) =>
+          c.name.toLowerCase().includes(q) ||
+          c.phone.toLowerCase().includes(q) ||
+          c.email.toLowerCase().includes(q)
+      );
+    }
+
+    customers.sort((a, b) => new Date(b.lastPurchaseDate) - new Date(a.lastPurchaseDate));
+
+    res.json({
+      success: true,
+      data: customers,
+      count: customers.length,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
  * DELETE /api/bills/demo
  * Deletes all demo bills starting with AI-DEMO for this shop.
  */
@@ -474,5 +597,6 @@ module.exports = {
   getBillPDF,
   shareBillEmail,
   shareBillWhatsApp,
+  getCustomers,
   deleteDemoBills,
 };

@@ -263,34 +263,48 @@ export default function InventoryPage() {
     );
   };
 
-  const getStockStatus = (stock, minLevel) => {
+  const getStockStatus = (stock, minLevel = 10) => {
     if (stock === 0)
       return (
         <Chip
           icon={<ErrorOutline />}
           label="Out of Stock"
           color="error"
+          variant="filled"
+          size="small"
+          sx={{ fontWeight: 700 }}
+        />
+      );
+    if (stock <= Math.ceil(minLevel / 2))
+      return (
+        <Chip
+          icon={<ErrorOutline />}
+          label="Very Low"
+          color="error"
           variant="outlined"
           size="small"
+          sx={{ fontWeight: 700 }}
         />
       );
     if (stock <= minLevel)
       return (
         <Chip
           icon={<WarningAmber />}
-          label="Low Stock"
+          label="Running Low"
           color="warning"
           variant="outlined"
           size="small"
+          sx={{ fontWeight: 700 }}
         />
       );
     return (
       <Chip
         icon={<CheckCircle />}
-        label="In Stock"
+        label="Healthy Stock"
         color="success"
         variant="outlined"
         size="small"
+        sx={{ fontWeight: 700 }}
       />
     );
   };

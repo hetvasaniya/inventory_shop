@@ -1,7 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const billController = require('../controllers/billController');
-const { protect } = require('../middleware/auth');
+const { protect, authorize } = require('../middleware/auth');
 
 router.use(protect);
 
@@ -10,6 +10,7 @@ router
   .get(billController.getBills)
   .post(billController.createBill);
 
+router.get('/customers', authorize('owner'), billController.getCustomers);
 router.delete('/demo', billController.deleteDemoBills);
 router.get('/:id', billController.getBill);
 router.get('/:id/pdf', billController.getBillPDF);

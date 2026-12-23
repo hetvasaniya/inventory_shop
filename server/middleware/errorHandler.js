@@ -63,7 +63,7 @@ const errorHandler = (err, req, res, _next) => {
     statusCode = 400;
     responseBody = {
       success: false,
-      message: `Invalid ${err.path}: "${err.value}"`,
+      message: 'The selected item could not be found.',
     };
   }
 

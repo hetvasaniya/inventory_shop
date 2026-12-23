@@ -39,10 +39,10 @@ export default function ConfusionMatrixCard({
       <CardContent>
         <Box sx={{ mb: 2 }}>
           <Typography variant="h6" fontWeight={700}>
-            Classification Confusion Matrix (3×3)
+            Stock Prediction Quality Check
           </Typography>
           <Typography variant="caption" color="text.secondary">
-            Evaluated on test split using {modelName}. Rows indicate Ground Truth; Columns indicate Model Prediction.
+            Verifies how accurately the system's low-stock alerts matched actual stock outcomes. Green indicates accurate forecasts.
           </Typography>
         </Box>
 

@@ -1,6 +1,6 @@
-export const DRAWER_WIDTH = 260;
-export const DRAWER_WIDTH_COLLAPSED = 72;
-export const NAVBAR_HEIGHT = 64;
+export const DRAWER_WIDTH = 264;
+export const DRAWER_WIDTH_COLLAPSED = 76;
+export const NAVBAR_HEIGHT = 68;
 
 export const ROLES = {
   OWNER: 'owner',
@@ -63,27 +63,27 @@ export const INDIAN_STATES = [
 ];
 
 export const AI_MENU = [
-  { title: 'Overview Dashboard', path: '/ai/dashboard', icon: 'DashboardCustomize', desc: 'Sales summary, stock alerts & top products' },
-  { title: 'Sales Statistics', path: '/ai/numerical-analysis', icon: 'QueryStats', desc: 'Averages, distributions & value ranges' },
-  { title: 'Category Breakdown', path: '/ai/category-analysis', icon: 'Category', desc: 'Revenue & stock by product category' },
-  { title: 'Demand Forecast', path: '/ai/demand-forecast', icon: 'Timeline', desc: 'How much stock you will need soon' },
-  { title: 'Stock Risk Alerts', path: '/ai/stock-risk', icon: 'WarningAmber', desc: 'Which products are at risk of running out' },
-  { title: 'Product Groups', path: '/ai/segmentation', icon: 'Hub', desc: 'Group products by selling behavior' },
-  { title: 'Buy-Together Insights', path: '/ai/recommendations', icon: 'AutoAwesome', desc: 'Products customers frequently buy together' },
-  { title: 'Performance Summary', path: '/ai/model-comparison', icon: 'Compare', desc: 'Accuracy and quality of predictions' },
+  { title: 'Home', path: '/ai/dashboard', icon: 'Home', desc: 'Your business overview at a glance' },
+  { title: 'My Sales', path: '/ai/numerical-analysis', icon: 'ReceiptLong', desc: 'Typical order sizes & unusual sales' },
+  { title: 'Categories', path: '/ai/category-analysis', icon: 'Category', desc: 'Best and slower product categories' },
+  { title: 'Coming Demand', path: '/ai/demand-forecast', icon: 'TrendingUp', desc: 'Products expected to sell more or less' },
+  { title: 'Stock Alerts', path: '/ai/stock-risk', icon: 'Inventory2', desc: 'Order now, order soon, or enough stock' },
+  { title: 'Product Groups', path: '/ai/segmentation', icon: 'Workspaces', desc: 'Products with similar sales patterns' },
+  { title: 'Bought Together', path: '/ai/recommendations', icon: 'ShoppingBag', desc: 'Items customers often buy together' },
+  { title: 'How Reliable', path: '/ai/model-comparison', icon: 'VerifiedUser', desc: 'How dependable your insights are' },
 ];
 
 export const SIDEBAR_MENU = [
-  { title: 'Dashboard', path: '/', icon: 'Dashboard', ownerOnly: true },
-  { title: 'Billing (POS)', path: '/billing', icon: 'PointOfSale', workerAllowed: true },
-  { title: 'Bill History', path: '/bills', icon: 'Receipt', workerAllowed: true },
-  { title: 'Inventory', path: '/inventory', icon: 'Inventory2', ownerOnly: true },
-  { title: 'Purchase Orders', path: '/purchase-orders', icon: 'ShoppingCart', ownerOnly: true },
-  { title: 'Suppliers', path: '/suppliers', icon: 'LocalShipping', ownerOnly: true },
-  { title: 'Sticker Print', path: '/stickers', icon: 'QrCode2', ownerOnly: true },
-  { title: 'Coupons', path: '/coupons', icon: 'LocalOffer', ownerOnly: true },
-  { title: 'Sales Dashboard', path: '/sales', icon: 'TrendingUp', ownerOnly: true },
-  { title: 'Reports', path: '/reports', icon: 'Assessment', ownerOnly: true },
-  { title: 'AI & Analytics', path: '/ai/dashboard', icon: 'Psychology', ownerOnly: true, isAiSection: true },
-  { title: 'Settings', path: '/settings', icon: 'Settings', ownerOnly: true },
+  { title: 'Dashboard', path: '/', icon: 'Dashboard', ownerOnly: true, group: 'Overview' },
+  { title: 'Billing (POS)', path: '/billing', icon: 'PointOfSale', workerAllowed: true, group: 'Counter & Sales' },
+  { title: 'Bill History', path: '/bills', icon: 'Receipt', workerAllowed: true, group: 'Counter & Sales' },
+  { title: 'Sales', path: '/sales', icon: 'TrendingUp', ownerOnly: true, group: 'Counter & Sales' },
+  { title: 'Inventory', path: '/inventory', icon: 'Inventory2', ownerOnly: true, group: 'Stock & Vendors' },
+  { title: 'Purchase Orders', path: '/purchase-orders', icon: 'ShoppingCart', ownerOnly: true, group: 'Stock & Vendors' },
+  { title: 'Suppliers', path: '/suppliers', icon: 'LocalShipping', ownerOnly: true, group: 'Stock & Vendors' },
+  { title: 'Sticker Print', path: '/stickers', icon: 'QrCode2', ownerOnly: true, group: 'Stock & Vendors' },
+  { title: 'Coupons', path: '/coupons', icon: 'LocalOffer', ownerOnly: true, group: 'Growth & Insights' },
+  { title: 'Reports', path: '/reports', icon: 'Assessment', ownerOnly: true, group: 'Growth & Insights' },
+  { title: 'AI Analytics', path: '/ai/dashboard', icon: 'Psychology', ownerOnly: true, isAiSection: true, group: 'Growth & Insights' },
+  { title: 'Settings', path: '/settings', icon: 'Settings', ownerOnly: true, group: 'System' },
 ];

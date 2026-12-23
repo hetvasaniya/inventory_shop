@@ -85,9 +85,9 @@ export default function ProductRecommendationsPage() {
   return (
     <Box sx={{ pb: 5 }}>
       <AiHeader
-        title="Buy-Together Insights — Products Customers Buy Together"
-        subtitle="Discovers which products are frequently purchased together, so you can cross-sell, bundle, or arrange them nearby in your store."
-        paradigm="Buy-Together Insights"
+        title="Frequently Bought Together — Cross-Selling Recommendations"
+        subtitle="Discovers which items customers frequently purchase in the same bill so you can suggest bundles or place them near each other in your store."
+        paradigm="Frequently Bought Together"
       />
 
       {/* Cart Simulation */}
@@ -245,7 +245,7 @@ export default function ProductRecommendationsPage() {
         <Grid container spacing={4} alignItems="center">
           <Grid item xs={12} sm={5}>
             <Typography variant="caption" fontWeight={700} color="text.secondary">
-              Minimum Occurrence Rate: {(minSupport * 100).toFixed(1)}% of all bills
+              Common in at least: {(minSupport * 100).toFixed(0)}% of customer bills
             </Typography>
             <Slider
               value={minSupport}
@@ -260,7 +260,7 @@ export default function ProductRecommendationsPage() {
           </Grid>
           <Grid item xs={12} sm={5}>
             <Typography variant="caption" fontWeight={700} color="text.secondary">
-              Minimum Confidence: {(minConfidence * 100).toFixed(0)}% (how often the rule holds true)
+              Pattern Strength: {(minConfidence * 100).toFixed(0)}% of the time
             </Typography>
             <Slider
               value={minConfidence}
@@ -318,11 +318,11 @@ export default function ProductRecommendationsPage() {
               <Table size="small">
                 <TableHead sx={{ bgcolor: 'action.hover' }}>
                   <TableRow>
-                    <TableCell sx={{ fontWeight: 800 }}>If Customer Buys → They Also Buy</TableCell>
-                    <TableCell align="center" sx={{ fontWeight: 800 }}>How Often (%)</TableCell>
-                    <TableCell align="center" sx={{ fontWeight: 800 }}>Chance (%)</TableCell>
+                    <TableCell sx={{ fontWeight: 800 }}>If Customer Buys → They Usually Also Buy</TableCell>
+                    <TableCell align="center" sx={{ fontWeight: 800 }}>Frequency</TableCell>
+                    <TableCell align="center" sx={{ fontWeight: 800 }}>Likelihood (%)</TableCell>
                     <TableCell align="center" sx={{ fontWeight: 800 }}>Strength</TableCell>
-                    <TableCell sx={{ fontWeight: 800 }}>Suggested Action</TableCell>
+                    <TableCell sx={{ fontWeight: 800 }}>Recommended Shop Action</TableCell>
                   </TableRow>
                 </TableHead>
                 <TableBody>

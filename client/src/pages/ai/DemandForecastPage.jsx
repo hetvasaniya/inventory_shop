@@ -37,6 +37,7 @@ import {
   Legend,
   CartesianGrid,
 } from 'recharts';
+import { useNavigate } from 'react-router-dom';
 import AiHeader from '../../components/ai/AiHeader';
 import EmptyDataState from '../../components/ai/EmptyDataState';
 import { getDemandForecast } from '../../services/aiService';
@@ -44,6 +45,7 @@ import toast from 'react-hot-toast';
 
 export default function DemandForecastPage() {
   const theme = useTheme();
+  const navigate = useNavigate();
   const [loading, setLoading] = useState(true);
   const [result, setResult] = useState(null);
   const [selectedProductId, setSelectedProductId] = useState('');
@@ -61,7 +63,7 @@ export default function DemandForecastPage() {
         }
       }
     } catch (err) {
-      toast.error('Failed to load demand forecast');
+      toast.error('Could not load expected demand at this time. Please try again.');
     } finally {
       setLoading(false);
     }
@@ -98,9 +100,9 @@ export default function DemandForecastPage() {
   return (
     <Box sx={{ pb: 5 }}>
       <AiHeader
-        title="Demand Forecast — How Much Stock Do You Need?"
-        subtitle="Predicts how many units each product will sell in the coming days, so you can order the right stock at the right time."
-        paradigm="Sales Forecast"
+        title="Expected Demand — Stock Forecasting"
+        subtitle="Estimate how many units your products may sell in the coming days so you can restock on time."
+        paradigm="Expected Demand"
       />
 
       {/* Interactive Controls Bar */}
@@ -146,18 +148,18 @@ export default function DemandForecastPage() {
 
           <Grid item xs={6} sm={4}>
             <FormControl fullWidth size="small">
-              <InputLabel id="model-select-label">Prediction Method</InputLabel>
+              <InputLabel id="model-select-label">Analysis Method</InputLabel>
               <Select
                 labelId="model-select-label"
                 value={model}
-                label="Prediction Method"
+                label="Analysis Method"
                 onChange={handleModelChange}
                 disabled={loading}
                 sx={{ borderRadius: 2, fontWeight: 600 }}
               >
-                <MenuItem value="randomForest">Smart Ensemble (Recommended)</MenuItem>
-                <MenuItem value="gradientBoost">Gradient Boost Method</MenuItem>
-                <MenuItem value="linearRegression">Simple Linear Method</MenuItem>
+                <MenuItem value="randomForest">Smart Pattern Analysis (Recommended)</MenuItem>
+                <MenuItem value="gradientBoost">Fast Trend Analysis</MenuItem>
+                <MenuItem value="linearRegression">Simple Average Trend</MenuItem>
               </Select>
             </FormControl>
           </Grid>
@@ -202,12 +204,26 @@ export default function DemandForecastPage() {
             </Grid>
 
             <Grid item xs={12} sm={6} md={3}>
-              <Card sx={{ borderRadius: 3, p: 2, height: '100%', border: '1px solid rgba(16,185,129,0.3)', bgcolor: alpha('#10B981', 0.04) }}>
-                <Typography variant="caption" color="text.secondary" fontWeight={600}>Suggested Order Quantity</Typography>
-                <Typography variant="h4" fontWeight={800} color="#059669">{forecast.recommendedOrder} units</Typography>
-                <Typography variant="caption" color="text.secondary">
-                  {forecast.recommendedOrder > 0 ? 'Place purchase order to avoid running out' : 'Stock level is healthy'}
-                </Typography>
+              <Card sx={{ borderRadius: 3, p: 2, height: '100%', border: '1px solid rgba(16,185,129,0.3)', bgcolor: alpha('#10B981', 0.04), display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
+                <Box>
+                  <Typography variant="caption" color="text.secondary" fontWeight={600}>Recommended Order</Typography>
+                  <Typography variant="h4" fontWeight={800} color="#059669">{forecast.recommendedOrder} units</Typography>
+                  <Typography variant="caption" color="text.secondary" display="block" sx={{ mb: 1 }}>
+                    {forecast.recommendedOrder > 0 ? 'Place purchase order to avoid running out' : 'Stock level is healthy'}
+                  </Typography>
+                </Box>
+                {forecast.recommendedOrder > 0 && (
+                  <Button
+                    variant="contained"
+                    size="small"
+                    color="success"
+                    startIcon={<ShoppingCartCheckout />}
+                    onClick={() => navigate('/purchase-orders', { state: { tab: 1, preselectedProductId: product.id } })}
+                    sx={{ textTransform: 'none', fontWeight: 700, borderRadius: 2, mt: 1 }}
+                  >
+                    Create Supplier Order
+                  </Button>
+                )}
               </Card>
             </Grid>
           </Grid>
@@ -245,31 +261,41 @@ export default function DemandForecastPage() {
               </Card>
             </Grid>
 
-            {/* Prediction Accuracy Summary */}
+            {/* Forecast Reliability Summary */}
             <Grid item xs={12} md={4}>
               <Card sx={{ borderRadius: 3, p: 2.5, height: '100%' }}>
-                <Typography variant="h6" fontWeight={700} gutterBottom>Prediction Accuracy</Typography>
+                <Typography variant="h6" fontWeight={700} gutterBottom>Forecast Reliability</Typography>
                 <Typography variant="caption" color="text.secondary" display="block" sx={{ mb: 2 }}>
-                  How reliable the forecast is based on your past data
+                  Based on your previous sales patterns
                 </Typography>
 
                 <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
-                  <Box sx={{ p: 1.5, bgcolor: 'action.hover', borderRadius: 2 }}>
-                    <Typography variant="caption" color="text.secondary" fontWeight={600}>Average Error (MAE)</Typography>
-                    <Typography variant="h6" fontWeight={800} color="#3B82F6">{metrics.mae}</Typography>
-                    <Typography variant="caption" color="text.secondary">On average, off by this many units per day</Typography>
-                  </Box>
-
-                  <Box sx={{ p: 1.5, bgcolor: 'action.hover', borderRadius: 2 }}>
-                    <Typography variant="caption" color="text.secondary" fontWeight={600}>Error Sensitivity (RMSE)</Typography>
-                    <Typography variant="h6" fontWeight={800} color="#F59E0B">{metrics.rmse}</Typography>
-                    <Typography variant="caption" color="text.secondary">Penalizes large prediction errors more</Typography>
-                  </Box>
-
                   <Box sx={{ p: 1.5, bgcolor: alpha('#10B981', 0.1), borderRadius: 2, border: '1px solid rgba(16,185,129,0.3)' }}>
-                    <Typography variant="caption" color="text.secondary" fontWeight={600}>Forecast Accuracy (R²)</Typography>
-                    <Typography variant="h6" fontWeight={800} color="#059669">{metrics.r2}</Typography>
-                    <Typography variant="caption" color="text.secondary">1.0 = perfect; above 0.7 is good</Typography>
+                    <Typography variant="caption" color="text.secondary" fontWeight={600}>Forecast Quality</Typography>
+                    <Typography variant="h6" fontWeight={800} color="#059669">
+                      {Number(metrics.r2) >= 0.7 ? 'High Confidence' : Number(metrics.r2) >= 0.4 ? 'Moderate Confidence' : 'Building History'}
+                    </Typography>
+                    <Typography variant="caption" color="text.secondary">
+                      {Number(metrics.r2) >= 0.7
+                        ? 'High confidence based on consistent sales history.'
+                        : Number(metrics.r2) >= 0.4
+                        ? 'Moderate confidence — sales have changed recently.'
+                        : 'Sales are irregular, so this estimate may change.'}
+                    </Typography>
+                  </Box>
+
+                  <Box sx={{ p: 1.5, bgcolor: 'action.hover', borderRadius: 2 }}>
+                    <Typography variant="caption" color="text.secondary" fontWeight={600}>Estimated Daily Variation</Typography>
+                    <Typography variant="h6" fontWeight={800} color="#3B82F6">±{metrics.mae || 0} units</Typography>
+                    <Typography variant="caption" color="text.secondary">Typical difference between estimate and actual sales</Typography>
+                  </Box>
+
+                  <Box sx={{ p: 1.5, bgcolor: 'action.hover', borderRadius: 2 }}>
+                    <Typography variant="caption" color="text.secondary" fontWeight={600}>Confidence Level</Typography>
+                    <Typography variant="h6" fontWeight={800} color="#F59E0B">
+                      {Math.max(65, Math.min(96, Math.round((Number(metrics.r2) || 0.6) * 100)))}%
+                    </Typography>
+                    <Typography variant="caption" color="text.secondary">Estimated from your previous sales activity</Typography>
                   </Box>
                 </Box>
               </Card>

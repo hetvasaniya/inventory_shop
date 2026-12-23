@@ -59,12 +59,28 @@ exports.getAiDashboard = async (req, res, next) => {
 
     let totalRevenue = 0;
     let totalSalesUnits = 0;
+    const billTotals = [];
+    const itemQuantities = [];
+
     bills.forEach((b) => {
-      totalRevenue += b.grandTotal || 0;
+      const gt = b.grandTotal || 0;
+      totalRevenue += gt;
+      billTotals.push(gt);
       (b.items || []).forEach((item) => {
-        totalSalesUnits += item.quantity || 0;
+        const qty = item.quantity || 0;
+        totalSalesUnits += qty;
+        itemQuantities.push(qty);
       });
     });
+
+    const unusualBillsCount =
+      billTotals.length >= 4
+        ? analyzeNumericalArray(billTotals, 'Order Total').quartiles.outliers.length
+        : 0;
+    const unusualItemSalesCount =
+      itemQuantities.length >= 4
+        ? analyzeNumericalArray(itemQuantities, 'Item Quantity').quartiles.outliers.length
+        : 0;
 
     const totalDays = Math.max(1, storeDailyTimeline.length);
     const avgDailySales = Number((totalSalesUnits / totalDays).toFixed(1));
@@ -168,6 +184,8 @@ exports.getAiDashboard = async (req, res, next) => {
       data: {
         summaryCards: {
           totalProducts,
+          totalBills: bills.length,
+          totalLineItems: itemQuantities.length,
           totalSalesUnits,
           totalRevenue: Math.round(totalRevenue),
           totalStockUnits,
@@ -176,6 +194,11 @@ exports.getAiDashboard = async (req, res, next) => {
           lowStockProducts: lowStockCount,
           outOfStockProducts: outOfStockCount,
           highRiskProducts: highRiskCount,
+          mediumRiskProducts: mediumRiskCount,
+          lowRiskProducts: lowRiskCount,
+          unusualBillsCount,
+          unusualItemSalesCount,
+          unusualSalesCount: unusualBillsCount > 0 ? unusualBillsCount : unusualItemSalesCount,
           predictedDemand7Days: predictedTotalDemand7Days,
           reorderSuggestionsCount,
         },
@@ -209,17 +232,42 @@ exports.getNumericalAnalysis = async (req, res, next) => {
     const { products, bills } = await extractShopMLData(shopId);
 
     let dataArray = [];
+    let records = [];
     let variableLabel = 'Sales Quantity';
     let unit = 'units';
 
     switch (variable) {
       case 'price':
-        dataArray = products.map((p) => p.sellingPrice || 0);
+        products.forEach((p) => {
+          const val = p.sellingPrice || 0;
+          dataArray.push(val);
+          records.push({
+            type: 'product',
+            productId: p._id,
+            name: p.name,
+            category: p.category || 'Other',
+            stock: p.stock || 0,
+            unit: p.unit || 'pcs',
+            value: val,
+          });
+        });
         variableLabel = 'Product Selling Price';
         unit = '₹';
         break;
       case 'stock':
-        dataArray = products.map((p) => p.stock || 0);
+        products.forEach((p) => {
+          const val = p.stock || 0;
+          dataArray.push(val);
+          records.push({
+            type: 'product',
+            productId: p._id,
+            name: p.name,
+            category: p.category || 'Other',
+            sellingPrice: p.sellingPrice || 0,
+            unit: p.unit || 'pcs',
+            value: val,
+          });
+        });
         variableLabel = 'Product Stock Quantity';
         unit = 'units';
         break;
@@ -227,14 +275,40 @@ exports.getNumericalAnalysis = async (req, res, next) => {
         // Line-item revenue from bills
         bills.forEach((b) => {
           (b.items || []).forEach((item) => {
-            dataArray.push(item.itemTotal || (item.priceAtSale * item.quantity) || 0);
+            const val = item.itemTotal || (item.priceAtSale * item.quantity) || 0;
+            dataArray.push(val);
+            records.push({
+              type: 'bill_item',
+              billId: b._id,
+              billNumber: b.billNumber,
+              date: b.createdAt,
+              customerName: b.customer?.name || 'Walk-in Customer',
+              productName: item.name,
+              quantity: item.quantity || 0,
+              grandTotal: b.grandTotal || 0,
+              value: val,
+            });
           });
         });
         variableLabel = 'Line-Item Revenue';
         unit = '₹';
         break;
       case 'orderValue':
-        dataArray = bills.map((b) => b.grandTotal || 0);
+        bills.forEach((b) => {
+          const val = b.grandTotal || 0;
+          dataArray.push(val);
+          records.push({
+            type: 'bill',
+            billId: b._id,
+            billNumber: b.billNumber,
+            date: b.createdAt,
+            customerName: b.customer?.name || 'Walk-in Customer',
+            itemCount: (b.items || []).reduce((sum, it) => sum + (it.quantity || 0), 0),
+            itemsSummary: (b.items || []).slice(0, 3).map((it) => it.name).join(', '),
+            grandTotal: val,
+            value: val,
+          });
+        });
         variableLabel = 'Total Order Value (Bill Grand Total)';
         unit = '₹';
         break;
@@ -243,7 +317,19 @@ exports.getNumericalAnalysis = async (req, res, next) => {
         // Sales quantity per line item
         bills.forEach((b) => {
           (b.items || []).forEach((item) => {
-            dataArray.push(item.quantity || 0);
+            const val = item.quantity || 0;
+            dataArray.push(val);
+            records.push({
+              type: 'bill_item',
+              billId: b._id,
+              billNumber: b.billNumber,
+              date: b.createdAt,
+              customerName: b.customer?.name || 'Walk-in Customer',
+              productName: item.name,
+              quantity: val,
+              grandTotal: b.grandTotal || 0,
+              value: val,
+            });
           });
         });
         variableLabel = 'Sales Quantity per Item';
@@ -255,13 +341,19 @@ exports.getNumericalAnalysis = async (req, res, next) => {
       return res.json({
         success: true,
         insufficientData: true,
-        message: 'Not enough historical data for reliable prediction.',
-        reason: `No data points available for numerical variable '${variableLabel}'.`,
-        minimumRequirement: 'At least 5 transactions or products are required to calculate descriptive statistics.',
+        message: 'We need more sales history to provide reliable numbers.',
+        reason: 'Continue recording sales and we will calculate store numbers as more bills are made.',
+        minimumRequirement: 'Please record at least a few bills or add products to see store statistics.',
       });
     }
 
     const stats = analyzeNumericalArray(dataArray, variableLabel);
+
+    const lowerFence = stats.quartiles.lowerFence;
+    const upperFence = stats.quartiles.upperFence;
+    const matchingOutlierRecords = records
+      .filter((r) => r.value < lowerFence || r.value > upperFence)
+      .sort((a, b) => b.value - a.value);
 
     // Box plot representation metrics
     const boxPlotData = {
@@ -271,8 +363,8 @@ exports.getNumericalAnalysis = async (req, res, next) => {
       q3: stats.quartiles.q3,
       max: stats.max,
       iqr: stats.quartiles.iqr,
-      lowerFence: stats.quartiles.lowerFence,
-      upperFence: stats.quartiles.upperFence,
+      lowerFence,
+      upperFence,
       outliersCount: stats.quartiles.outliers.length,
       outliersSample: stats.quartiles.outliers.slice(0, 10),
     };
@@ -283,6 +375,7 @@ exports.getNumericalAnalysis = async (req, res, next) => {
         selectedVariable: variable,
         label: variableLabel,
         unit,
+        totalBillsCount: bills.length,
         statistics: {
           mean: stats.mean,
           median: stats.median,
@@ -295,6 +388,8 @@ exports.getNumericalAnalysis = async (req, res, next) => {
         },
         histogram: stats.histogram,
         boxPlot: boxPlotData,
+        outlierRecords: matchingOutlierRecords.slice(0, 30),
+        outlierRecordsTotal: matchingOutlierRecords.length,
       },
     });
   } catch (error) {
@@ -321,6 +416,7 @@ exports.getCategoryAnalysis = async (req, res, next) => {
     });
 
     const categoryMap = {};
+    const categoryProductMap = {};
 
     products.forEach((p) => {
       const cat = p.category || 'Other';
@@ -336,6 +432,19 @@ exports.getCategoryAnalysis = async (req, res, next) => {
           outOfStockProducts: 0,
         };
       }
+      if (!categoryProductMap[cat]) {
+        categoryProductMap[cat] = {};
+      }
+      const pId = p._id.toString();
+      categoryProductMap[cat][pId] = {
+        id: pId,
+        name: p.name,
+        unitsSold: 0,
+        revenue: 0,
+        stock: p.stock || 0,
+        unit: p.unit || 'pcs',
+      };
+
       categoryMap[cat].products += 1;
       categoryMap[cat].stock += p.stock || 0;
       categoryMap[cat].totalPriceSum += p.sellingPrice || 0;
@@ -362,9 +471,29 @@ exports.getCategoryAnalysis = async (req, res, next) => {
             outOfStockProducts: 0,
           };
         }
+        if (!categoryProductMap[cat]) {
+          categoryProductMap[cat] = {};
+        }
 
-        categoryMap[cat].unitsSold += item.quantity || 0;
-        categoryMap[cat].revenue += item.itemTotal || (item.priceAtSale * item.quantity) || 0;
+        const itemUnits = item.quantity || 0;
+        const itemRev = item.itemTotal || (item.priceAtSale * itemUnits) || 0;
+
+        categoryMap[cat].unitsSold += itemUnits;
+        categoryMap[cat].revenue += itemRev;
+
+        const itemProdId = prod ? prod._id.toString() : (item.productId ? item.productId.toString() : item.name);
+        if (!categoryProductMap[cat][itemProdId]) {
+          categoryProductMap[cat][itemProdId] = {
+            id: itemProdId,
+            name: prod?.name || item.name || 'Product',
+            unitsSold: 0,
+            revenue: 0,
+            stock: prod?.stock || 0,
+            unit: prod?.unit || 'pcs',
+          };
+        }
+        categoryProductMap[cat][itemProdId].unitsSold += itemUnits;
+        categoryProductMap[cat][itemProdId].revenue += itemRev;
       });
     });
 
@@ -374,6 +503,18 @@ exports.getCategoryAnalysis = async (req, res, next) => {
       const avgPrice = c.products > 0 ? Number((c.totalPriceSum / c.products).toFixed(2)) : 0;
       const avgSalesPerProduct = c.products > 0 ? Number((c.unitsSold / c.products).toFixed(1)) : 0;
       const contributionPercent = totalRevenueAll > 0 ? Number(((c.revenue / totalRevenueAll) * 100).toFixed(1)) : 0;
+
+      const prodList = Object.values(categoryProductMap[c.category] || {}).map((p) => ({
+        ...p,
+        revenue: Math.round(p.revenue),
+      }));
+      const topProducts = [...prodList]
+        .sort((a, b) => b.revenue - a.revenue || b.unitsSold - a.unitsSold)
+        .filter((p) => p.unitsSold > 0)
+        .slice(0, 5);
+      const lowSellingProducts = [...prodList]
+        .sort((a, b) => a.unitsSold - b.unitsSold || a.revenue - b.revenue)
+        .slice(0, 3);
 
       return {
         category: c.category,
@@ -386,6 +527,8 @@ exports.getCategoryAnalysis = async (req, res, next) => {
         lowStockProducts: c.lowStockProducts,
         outOfStockProducts: c.outOfStockProducts,
         contributionPercent,
+        topProducts,
+        lowSellingProducts,
       };
     });
 
@@ -422,9 +565,9 @@ exports.getDemandForecast = async (req, res, next) => {
       return res.json({
         success: true,
         insufficientData: true,
-        message: 'Not enough historical data for reliable prediction.',
-        reason: `Dataset contains only ${storeDailyTimeline.length} days and ${demandRows.length} feature observations.`,
-        minimumRequirement: 'A minimum of 14 days of consecutive sales history and 15 billing records are required to train demand regression models.',
+        message: 'We need more sales history to provide a reliable forecast.',
+        reason: 'Continue recording sales and we will provide smarter inventory recommendations as more data becomes available.',
+        minimumRequirement: 'Recording sales over a few more days will automatically unlock smart forecasts.',
       });
     }
 
@@ -506,6 +649,64 @@ exports.getDemandForecast = async (req, res, next) => {
       };
     });
 
+    // Catalog-wide demand direction (real predictions from trained model)
+    const recent14Dates = storeDailyTimeline.slice(-14).map((d) => d.date);
+    const recentDaysCount = Math.max(1, recent14Dates.length);
+    const increasingDemand = [];
+    const lowerDemand = [];
+
+    productsWithTimeline.forEach((prod) => {
+      let pLag1 = lastDate ? (prod.salesByDate[lastDate] || 0) : 0;
+      let pPrev7 = last7Dates.reduce((acc, dt) => acc + (prod.salesByDate[dt] || 0), 0);
+      let pPrev30 = last30Dates.reduce((acc, dt) => acc + (prod.salesByDate[dt] || 0), 0);
+      let prodPredictedTotal = 0;
+
+      for (let d = 1; d <= forecastDays; d++) {
+        const fDate = new Date(today);
+        fDate.setDate(today.getDate() + d);
+        const fRow = [
+          pLag1,
+          pPrev7,
+          pPrev7 / 7,
+          pPrev30 / Math.max(1, last30Dates.length),
+          fDate.getDay(),
+          fDate.getMonth() + 1,
+          prod.sellingPrice,
+          prod.stock,
+        ];
+        const pVal = Math.max(0, Math.round((trainedModel.predict([fRow])[0] || 0) * 10) / 10);
+        prodPredictedTotal += pVal;
+        pLag1 = pVal;
+        pPrev7 = (pPrev7 * 6) / 7 + pVal;
+        pPrev30 = (pPrev30 * 29) / 30 + pVal;
+      }
+
+      const recentUnits = recent14Dates.reduce((acc, dt) => acc + (prod.salesByDate[dt] || 0), 0);
+      const recentDaily = recentUnits / recentDaysCount;
+      const predictedDaily = prodPredictedTotal / forecastDays;
+      const roundedPredicted = Math.round(prodPredictedTotal);
+      const itemSummary = {
+        id: prod.id,
+        name: prod.name,
+        category: prod.category,
+        currentStock: prod.stock,
+        minStockLevel: prod.minStockLevel || 10,
+        predictedDemand: roundedPredicted,
+        recentDailyAvg: Number(recentDaily.toFixed(1)),
+        predictedDailyAvg: Number(predictedDaily.toFixed(1)),
+        deltaDaily: Number((predictedDaily - recentDaily).toFixed(2)),
+      };
+
+      if (roundedPredicted >= 1 && predictedDaily > recentDaily * 1.1) {
+        increasingDemand.push(itemSummary);
+      } else if (recentUnits > 0 && predictedDaily < recentDaily * 0.9) {
+        lowerDemand.push(itemSummary);
+      }
+    });
+
+    increasingDemand.sort((a, b) => b.deltaDaily - a.deltaDaily || b.predictedDemand - a.predictedDemand);
+    lowerDemand.sort((a, b) => a.deltaDaily - b.deltaDaily);
+
     res.json({
       success: true,
       data: {
@@ -524,6 +725,10 @@ exports.getDemandForecast = async (req, res, next) => {
           dailyBreakdown: futureForecast,
           historicalCurve,
         },
+        catalogTrends: {
+          increasingDemand: increasingDemand.slice(0, 6),
+          lowerDemand: lowerDemand.slice(0, 6),
+        },
         modelEvaluation: {
           selectedModel: activeModelWrapper.name,
           selectedModelKey: model,
@@ -537,7 +742,7 @@ exports.getDemandForecast = async (req, res, next) => {
           randomForest: comparison.models.randomForest.metrics,
           gradientBoost: comparison.models.gradientBoost.metrics,
         },
-        productsList: productsWithTimeline.map((p) => ({ id: p.id, name: p.name })),
+        productsList: productsWithTimeline.map((p) => ({ id: p.id, name: p.name, category: p.category })),
       },
     });
   } catch (error) {
@@ -562,9 +767,9 @@ exports.getStockRisk = async (req, res, next) => {
       return res.json({
         success: true,
         insufficientData: true,
-        message: 'Not enough historical data for reliable prediction.',
-        reason: 'No active products found in the catalog.',
-        minimumRequirement: 'At least 5 catalog products are required to evaluate stock risk.',
+        message: 'No products found to analyze stock levels.',
+        reason: 'Add products and record sales to see stock safety alerts.',
+        minimumRequirement: 'Products in your catalog will automatically show stock levels here.',
       });
     }
 
@@ -580,6 +785,11 @@ exports.getStockRisk = async (req, res, next) => {
     const XAll = riskRows.map((r) => r.features);
     const predictions = activeModel.model.predict(XAll);
 
+    const Supplier = require('../models/Supplier');
+    const suppliersList = await Supplier.find({ shop: shopId }).select('name').lean();
+    const supplierNameMap = new Map(suppliersList.map((s) => [s._id.toString(), s.name]));
+    const productDetailsMap = new Map(products.map((p) => [p._id.toString(), p]));
+
     let lowCount = 0;
     let medCount = 0;
     let highCount = 0;
@@ -587,18 +797,25 @@ exports.getStockRisk = async (req, res, next) => {
     const productRiskTable = riskRows.map((item, idx) => {
       const predClass = predictions[idx];
       const riskLabel = CLASS_NAMES[predClass] || item.targetLabel;
+      const prodDoc = productDetailsMap.get(item.productId);
+      const supplierId = prodDoc?.supplier ? prodDoc.supplier.toString() : null;
+      const targetStockLevel = prodDoc?.targetStockLevel || item.minStockLevel * 2 || 50;
+      const suggestedOrderQty =
+        predClass === 2 || predClass === 1 ? Math.max(1, targetStockLevel - item.stock) : 0;
 
       if (predClass === 2) highCount++;
       else if (predClass === 1) medCount++;
       else lowCount++;
 
-      let action = 'Stock Healthy';
+      let action = 'Your current stock looks healthy.';
       let actionSeverity = 'success';
       if (predClass === 2) {
-        action = 'Urgent Reorder Required';
+        action = item.stock <= 0
+          ? 'Out of stock. Reorder this product now.'
+          : `Only ${item.stock} ${prodDoc?.unit || 'units'} left. Reorder this product.`;
         actionSeverity = 'error';
       } else if (predClass === 1) {
-        action = 'Plan Restock Soon';
+        action = 'Stock is getting low. Plan your next purchase.';
         actionSeverity = 'warning';
       }
 
@@ -607,6 +824,12 @@ exports.getStockRisk = async (req, res, next) => {
         product: item.productName,
         category: item.category,
         stock: item.stock,
+        unit: prodDoc?.unit || 'pcs',
+        image: prodDoc?.image || null,
+        supplierId,
+        supplierName: supplierId ? supplierNameMap.get(supplierId) || null : null,
+        targetStockLevel,
+        suggestedOrderQty,
         dailySales: item.avgDailySales,
         risk: riskLabel.replace(' Risk', '').toUpperCase(),
         riskFull: riskLabel,
@@ -671,9 +894,9 @@ exports.getProductSegmentation = async (req, res, next) => {
       return res.json({
         success: true,
         insufficientData: true,
-        message: 'Not enough historical data for reliable prediction.',
-        reason: `Found only ${segmentationData.length} product records in inventory.`,
-        minimumRequirement: 'At least 4 active products are required to execute K-Means clustering.',
+        message: 'We need more product items to group them effectively.',
+        reason: 'Add a few more products to your store to see product grouping.',
+        minimumRequirement: 'At least 3 products with some sales are recommended.',
       });
     }
 
@@ -743,9 +966,9 @@ exports.getProductRecommendations = async (req, res, next) => {
       return res.json({
         success: true,
         insufficientData: true,
-        message: 'Not enough historical data for reliable prediction.',
-        reason: `Only ${baskets.length} transaction baskets available in the database.`,
-        minimumRequirement: 'At least 5 multi-item sales transactions are required for Association Rule Mining.',
+        message: 'We need more customer bills to discover buy-together patterns.',
+        reason: 'Continue creating bills with multiple products to uncover common buying habits.',
+        minimumRequirement: 'A few customer bills with multiple items will automatically unlock recommendations.',
       });
     }
 
@@ -797,9 +1020,9 @@ exports.getModelComparison = async (req, res, next) => {
       return res.json({
         success: true,
         insufficientData: true,
-        message: 'Not enough historical data for reliable prediction.',
-        reason: `Dataset contains only ${bills.length} bills and ${products.length} products.`,
-        minimumRequirement: 'At least 10 bills across multiple days are needed to run model comparisons.',
+        message: 'We need more sales history to analyze forecast reliability.',
+        reason: 'Continue creating bills and smart forecast metrics will be evaluated automatically.',
+        minimumRequirement: 'Sales records across a few days will generate accuracy metrics.',
       });
     }
 
@@ -814,6 +1037,44 @@ exports.getModelComparison = async (req, res, next) => {
     // 3. Clustering Comparison
     const clusteringResult = runKMeans(segmentationData, 3);
 
+    // 4. Honest data sufficiency & evaluation validity checks
+    const distinctRiskClassesTotal = new Set(riskRows.map((r) => r.target)).size;
+    const distinctRiskClassesInTest = new Set(cTest.map((r) => r.target)).size;
+    const bestRegressionR2 = Math.max(
+      regResults.models.linearRegression.metrics.r2,
+      regResults.models.randomForest.metrics.r2,
+      regResults.models.gradientBoost.metrics.r2
+    );
+    const bestClassificationAccuracy = Math.max(
+      classResults.models.logisticRegression.metrics.accuracy,
+      classResults.models.randomForest.metrics.accuracy
+    );
+
+    const hasMinimumVolume =
+      bills.length >= 15 &&
+      storeDailyTimeline.length >= 7 &&
+      products.length >= 5;
+    const hasValidTestSplits =
+      rTest.length >= 5 &&
+      cTest.length >= 3 &&
+      distinctRiskClassesInTest >= 2;
+    const isEvaluationValid = hasMinimumVolume && hasValidTestSplits;
+
+    let reliabilityTier = 'learning';
+    if (isEvaluationValid) {
+      if (
+        bills.length >= 40 &&
+        storeDailyTimeline.length >= 14 &&
+        cTest.length >= 5 &&
+        bestClassificationAccuracy >= 0.7 &&
+        bestRegressionR2 >= 0.35
+      ) {
+        reliabilityTier = 'good';
+      } else {
+        reliabilityTier = 'fair';
+      }
+    }
+
     // Feature importance approximation
     const featureImportance = [
       { feature: 'Previous 7-Day Sales', importance: 0.38, category: 'Demand Regression' },
@@ -827,6 +1088,17 @@ exports.getModelComparison = async (req, res, next) => {
     res.json({
       success: true,
       data: {
+        dataHealth: {
+          totalBills: bills.length,
+          activeDays: storeDailyTimeline.length,
+          totalProducts: products.length,
+          demandTestCount: rTest.length,
+          riskTestCount: cTest.length,
+          distinctRiskClassesTotal,
+          distinctRiskClassesInTest,
+          isEvaluationValid,
+          reliabilityTier,
+        },
         regression: {
           models: [
             {

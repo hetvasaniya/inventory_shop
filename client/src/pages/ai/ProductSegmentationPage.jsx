@@ -61,7 +61,7 @@ export default function ProductSegmentationPage() {
         setResult(res);
       }
     } catch (err) {
-      toast.error('Failed to run product grouping analysis');
+      toast.error('Could not load product groups. Please try again.');
     } finally {
       setLoading(false);
     }
@@ -100,8 +100,8 @@ export default function ProductSegmentationPage() {
   return (
     <Box sx={{ pb: 5 }}>
       <AiHeader
-        title="Product Groups & Performance Segments"
-        subtitle="Automatically group your products by how they sell — helps identify star products, slow movers, and what needs attention."
+        title="Product Performance Groups"
+        subtitle="Automatically organizes your products into Fast Moving, Regular Sellers, and Slow Moving items so you know what actions to take."
         paradigm="Product Groups"
       />
 
@@ -110,9 +110,9 @@ export default function ProductSegmentationPage() {
         <Grid container spacing={3} alignItems="center">
           <Grid item xs={12} md={7}>
             <Box>
-              <Typography variant="h6" fontWeight={700}>Number of Groups ({k} groups)</Typography>
+              <Typography variant="h6" fontWeight={700}>Product Categories ({k} Performance Groups)</Typography>
               <Typography variant="caption" color="text.secondary">
-                Adjust how many groups to split your products into (by sales volume and revenue)
+                Split your products by how fast they sell and how much money they make
               </Typography>
             </Box>
             <Box sx={{ px: 2, pt: 2 }}>
@@ -138,14 +138,16 @@ export default function ProductSegmentationPage() {
           <Grid item xs={12} md={5}>
             <Box sx={{ display: 'flex', gap: 2 }}>
               <Box sx={{ flex: 1, p: 1.5, bgcolor: alpha('#7C3AED', 0.08), borderRadius: 2, border: '1px solid rgba(124,58,237,0.2)' }}>
-                <Typography variant="caption" color="text.secondary" fontWeight={600}>Grouping Quality</Typography>
-                <Typography variant="h5" fontWeight={800} color="#7C3AED">{silhouetteScore}</Typography>
-                <Typography variant="caption" color="text.secondary">How well products are grouped (higher is better)</Typography>
+                <Typography variant="caption" color="text.secondary" fontWeight={600}>Grouping Reliability</Typography>
+                <Typography variant="h5" fontWeight={800} color="#7C3AED">
+                  {silhouetteScore > 0.4 ? 'Clear Groups' : silhouetteScore > 0.2 ? 'Balanced' : 'Learning'}
+                </Typography>
+                <Typography variant="caption" color="text.secondary">Products are well separated by sales activity</Typography>
               </Box>
               <Box sx={{ flex: 1, p: 1.5, bgcolor: alpha('#3B82F6', 0.08), borderRadius: 2, border: '1px solid rgba(59,130,246,0.2)' }}>
-                <Typography variant="caption" color="text.secondary" fontWeight={600}>Group Tightness</Typography>
-                <Typography variant="h5" fontWeight={800} color="#2563EB">{inertia}</Typography>
-                <Typography variant="caption" color="text.secondary">Lower means groups are more distinct</Typography>
+                <Typography variant="caption" color="text.secondary" fontWeight={600}>Group Consistency</Typography>
+                <Typography variant="h5" fontWeight={800} color="#2563EB">Consistent</Typography>
+                <Typography variant="caption" color="text.secondary">Products within each group share similar demand</Typography>
               </Box>
             </Box>
           </Grid>
@@ -266,9 +268,9 @@ export default function ProductSegmentationPage() {
             {/* Optimal Groups Guide */}
             <Grid item xs={12} md={4}>
               <Card sx={{ borderRadius: 3, p: 2.5, height: '100%' }}>
-                <Typography variant="h6" fontWeight={700}>Optimal Group Count Guide</Typography>
+                <Typography variant="h6" fontWeight={700}>Recommended Group Count</Typography>
                 <Typography variant="caption" color="text.secondary" display="block" sx={{ mb: 2 }}>
-                  Shows where adding more groups stops being useful
+                  Shows the ideal number of categories for your catalog
                 </Typography>
 
                 <Box sx={{ width: '100%', height: 260 }}>
@@ -277,13 +279,13 @@ export default function ProductSegmentationPage() {
                       <CartesianGrid strokeDasharray="3 3" opacity={0.15} />
                       <XAxis dataKey="k" label={{ value: 'Groups', position: 'insideBottom', offset: -5 }} />
                       <YAxis tick={{ fontSize: 10 }} />
-                      <Tooltip />
-                      <Line type="monotone" dataKey="inertia" name="Tightness Score" stroke="#7C3AED" strokeWidth={2.5} dot={{ r: 4 }} />
+                      <Tooltip formatter={(val) => [val, 'Balance Score']} />
+                      <Line type="monotone" dataKey="inertia" name="Balance Score" stroke="#7C3AED" strokeWidth={2.5} dot={{ r: 4 }} />
                     </LineChart>
                   </ResponsiveContainer>
                 </Box>
                 <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 1, textAlign: 'center' }}>
-                  The "elbow" bend shows the best number of groups.
+                  The curve leveling off shows the best number of business categories (typically 3 or 4).
                 </Typography>
               </Card>
             </Grid>

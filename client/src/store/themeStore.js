@@ -4,7 +4,8 @@ import { persist } from 'zustand/middleware';
 export const useThemeStore = create(
   persist(
     (set) => ({
-      mode: 'dark',
+      mode: 'light',
+      setMode: (mode) => set({ mode: mode === 'dark' ? 'dark' : 'light' }),
       toggleMode: () =>
         set((state) => ({
           mode: state.mode === 'dark' ? 'light' : 'dark',

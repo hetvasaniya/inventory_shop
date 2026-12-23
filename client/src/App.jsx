@@ -1,9 +1,12 @@
+import { useEffect } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { ThemeProvider, CssBaseline } from '@mui/material';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Toaster } from 'react-hot-toast';
+import { MotionConfig } from 'framer-motion';
 import { useThemeStore } from './store/themeStore';
 import { getTheme } from './theme/theme';
+import { getWarmTokens } from './theme/tokens';
 import MainLayout from './components/layout/MainLayout';
 import ProtectedRoute from './components/layout/ProtectedRoute';
 
@@ -22,6 +25,7 @@ import SettingsPage from './pages/SettingsPage';
 
 // AI & Analytics Pages
 import AiDashboardPage from './pages/ai/AiDashboardPage';
+import RevenueForecastPage from './pages/ai/RevenueForecastPage';
 import NumericalAnalysisPage from './pages/ai/NumericalAnalysisPage';
 import CategoryAnalysisPage from './pages/ai/CategoryAnalysisPage';
 import DemandForecastPage from './pages/ai/DemandForecastPage';
@@ -34,26 +38,34 @@ const queryClient = new QueryClient();
 
 function App() {
   const { mode } = useThemeStore();
-  const theme = getTheme(mode);
+  const normalizedMode = mode === 'dark' ? 'dark' : 'light';
+  const theme = getTheme(normalizedMode);
+  const tokens = getWarmTokens(normalizedMode);
+
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', normalizedMode);
+  }, [normalizedMode]);
 
   return (
     <QueryClientProvider client={queryClient}>
       <ThemeProvider theme={theme}>
         <CssBaseline />
-        <Toaster
-          position="top-right"
-          toastOptions={{
-            style: {
-              background: mode === 'dark' ? '#1E3A5F' : '#aef9f8',
-              color: mode === 'dark' ? '#F1F5F9' : '#1A1208',
-              border: mode === 'dark' ? '1px solid rgba(255,255,255,0.12)' : '1px solid rgba(26,18,8,0.22)',
-              borderRadius: '10px',
-              fontSize: '0.875rem',
-              fontWeight: 500,
-            },
-          }}
-        />
-        <BrowserRouter>
+        <MotionConfig reducedMotion="user">
+          <Toaster
+            position="top-right"
+            toastOptions={{
+              style: {
+                background: tokens.paper,
+                color: tokens.textPrimary,
+                border: `1px solid ${tokens.borderStrong}`,
+                boxShadow: tokens.shadowCard,
+                borderRadius: '12px',
+                fontSize: '0.875rem',
+                fontWeight: 600,
+              },
+            }}
+          />
+          <BrowserRouter>
           <Routes>
             <Route path="/login" element={<LoginPage />} />
             <Route path="/register" element={<RegisterPage />} />
@@ -74,6 +86,7 @@ function App() {
               {/* 🤖 AI & Analytics Routes */}
               <Route path="ai" element={<Navigate to="/ai/dashboard" replace />} />
               <Route path="ai/dashboard" element={<ProtectedRoute ownerOnly><AiDashboardPage /></ProtectedRoute>} />
+              <Route path="ai/revenue-forecast" element={<ProtectedRoute ownerOnly><RevenueForecastPage /></ProtectedRoute>} />
               <Route path="ai/numerical-analysis" element={<ProtectedRoute ownerOnly><NumericalAnalysisPage /></ProtectedRoute>} />
               <Route path="ai/category-analysis" element={<ProtectedRoute ownerOnly><CategoryAnalysisPage /></ProtectedRoute>} />
               <Route path="ai/demand-forecast" element={<ProtectedRoute ownerOnly><DemandForecastPage /></ProtectedRoute>} />
@@ -83,7 +96,8 @@ function App() {
               <Route path="ai/model-comparison" element={<ProtectedRoute ownerOnly><ModelComparisonPage /></ProtectedRoute>} />
             </Route>
           </Routes>
-        </BrowserRouter>
+          </BrowserRouter>
+        </MotionConfig>
       </ThemeProvider>
     </QueryClientProvider>
   );

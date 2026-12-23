@@ -2,7 +2,7 @@ const express = require('express');
 const router = express.Router();
 
 const authController = require('../controllers/authController');
-const { protect } = require('../middleware/auth');
+const { protect, authorize } = require('../middleware/auth');
 const {
   validateRegister,
   validateLogin,
@@ -76,6 +76,28 @@ router.put(
   '/shop',
   protect,
   authController.updateShop
+);
+
+// Owner-only Employee Management
+router.get(
+  '/employees',
+  protect,
+  authorize('owner'),
+  authController.getEmployees
+);
+
+router.post(
+  '/employees',
+  protect,
+  authorize('owner'),
+  authController.createEmployee
+);
+
+router.patch(
+  '/employees/:id/toggle',
+  protect,
+  authorize('owner'),
+  authController.toggleEmployee
 );
 
 module.exports = router;

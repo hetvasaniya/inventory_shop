@@ -86,18 +86,18 @@ export default function NumericalAnalysisPage() {
   return (
     <Box sx={{ pb: 5 }}>
       <AiHeader
-        title="Sales Statistics & Distribution"
-        subtitle="Understand your store numbers — average sales, price ranges, stock levels, and how your data is spread out."
-        paradigm="Sales Statistics"
+        title="Sales Performance & Store Numbers"
+        subtitle="Understand your store numbers — average sales, price ranges, stock levels, and how your sales are spread out."
+        paradigm="Sales Performance"
       />
 
       {/* Variable Selector Control */}
       <Card sx={{ p: 2.5, mb: 3, borderRadius: 3, border: `1px solid ${theme.palette.divider}` }}>
         <Box sx={{ display: 'flex', flexDirection: { xs: 'column', sm: 'row' }, alignItems: { xs: 'flex-start', sm: 'center' }, justifyContent: 'space-between', gap: 2 }}>
           <Box>
-            <Typography variant="h6" fontWeight={700}>Choose What to Analyze</Typography>
+            <Typography variant="h6" fontWeight={700}>Choose What to Inspect</Typography>
             <Typography variant="caption" color="text.secondary">
-              Select a data type to see averages, min/max, and distribution charts
+              Select an inventory or sales metric to see averages, ranges, and patterns
             </Typography>
           </Box>
           <FormControl sx={{ minWidth: 260 }} size="small">

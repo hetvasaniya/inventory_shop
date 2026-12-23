@@ -88,9 +88,9 @@ export default function CategoryAnalysisPage() {
   return (
     <Box sx={{ pb: 5 }}>
       <AiHeader
-        title="Category-Wise Sales & Revenue Breakdown"
-        subtitle="See which product categories bring the most revenue, have the most stock, and need attention."
-        paradigm="Category Breakdown"
+        title="Category Sales & Inventory Share"
+        subtitle="See which product categories bring the most revenue, hold the most stock, and which need restock attention."
+        paradigm="Category Sales"
       />
 
       {/* Date Filter Card */}

@@ -1,115 +1,181 @@
+import { Box, Typography, Tabs, Tab, useTheme } from '@mui/material';
 import {
-  Box,
-  Typography,
-  Chip,
-  Tabs,
-  Tab,
-  useTheme,
-  alpha,
-} from '@mui/material';
-import {
-  SmartToy,
+  HomeRounded,
+  ReceiptLongRounded,
+  CategoryRounded,
+  TrendingUpRounded,
+  Inventory2Rounded,
+  WorkspacesRounded,
+  ShoppingBagRounded,
+  VerifiedUserRounded,
+  AutoAwesomeRounded,
 } from '@mui/icons-material';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { AI_MENU } from '../../utils/constants';
+import { FONT_HEADING, getWarmTokens } from '../../theme/tokens';
 
-export default function AiHeader({ title, subtitle, paradigm }) {
+const TAB_ICONS = {
+  Home: HomeRounded,
+  ReceiptLong: ReceiptLongRounded,
+  Category: CategoryRounded,
+  TrendingUp: TrendingUpRounded,
+  Inventory2: Inventory2Rounded,
+  Workspaces: WorkspacesRounded,
+  ShoppingBag: ShoppingBagRounded,
+  VerifiedUser: VerifiedUserRounded,
+};
+
+export default function AiHeader({ title, subtitle, action }) {
   const theme = useTheme();
+  const t = getWarmTokens(theme.palette.mode);
   const navigate = useNavigate();
   const location = useLocation();
 
-  const currentTab = AI_MENU.findIndex((item) => item.path === location.pathname);
+  const resolvedPath =
+    location.pathname === '/ai/revenue-forecast' ? '/ai/demand-forecast' : location.pathname;
 
-  const handleTabChange = (event, newValue) => {
+  const currentTab = AI_MENU.findIndex((item) => item.path === resolvedPath);
+
+  const handleTabChange = (_, newValue) => {
     if (newValue >= 0 && newValue < AI_MENU.length) {
       navigate(AI_MENU[newValue].path);
     }
   };
 
-  const paradigmColors = {
-    'Sales Forecast': { bg: '#DBEAFE', text: '#1E40AF', border: '#93C5FD' },
-    'Stock Risk Alert': { bg: '#FEF3C7', text: '#92400E', border: '#FCD34D' },
-    'Product Groups': { bg: '#E0E7FF', text: '#3730A3', border: '#A5B4FC' },
-    'Buy-Together Insights': { bg: '#FCE7F3', text: '#9D174D', border: '#F472B6' },
-    'Sales Statistics': { bg: '#D1FAE5', text: '#065F46', border: '#6EE7B7' },
-    'Overview': { bg: '#EDE9FE', text: '#5B21B6', border: '#C4B5FD' },
-    'Performance Summary': { bg: '#CFFAFE', text: '#155E75', border: '#67E8F9' },
-    'Category Breakdown': { bg: '#FEF9C3', text: '#713F12', border: '#FDE047' },
-  };
-
-  const badgeStyle = paradigmColors[paradigm] || { bg: '#EDE9FE', text: '#5B21B6', border: '#C4B5FD' };
-
   return (
     <Box sx={{ mb: 3 }}>
-      {/* Top Banner */}
+      {/* Editorial Title Header */}
       <Box
         sx={{
-          p: { xs: 2, sm: 2.5 },
-          borderRadius: 3,
-          background: theme.palette.mode === 'dark'
-            ? 'linear-gradient(135deg, rgba(30, 58, 138, 0.4) 0%, rgba(88, 28, 135, 0.3) 100%)'
-            : 'linear-gradient(135deg, #EEF2FF 0%, #FAF5FF 100%)',
-          border: `1px solid ${theme.palette.mode === 'dark' ? 'rgba(139, 92, 246, 0.3)' : '#DDD6FE'}`,
+          display: 'flex',
+          flexDirection: { xs: 'column', sm: 'row' },
+          alignItems: { xs: 'flex-start', sm: 'center' },
+          justifyContent: 'space-between',
+          gap: 2,
+          mb: 2.25,
         }}
       >
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, flexWrap: 'wrap', mb: 0.5 }}>
+        <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1.75 }}>
           <Box
             sx={{
-              width: 38,
-              height: 38,
-              borderRadius: 2,
-              background: 'linear-gradient(135deg, #7C3AED 0%, #3B82F6 100%)',
+              width: 44,
+              height: 44,
+              borderRadius: 3,
+              bgcolor: t.secondarySoft,
+              color: t.secondary,
+              border: `1px solid ${t.criticalBorder}`,
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              color: '#fff',
+              flexShrink: 0,
+              mt: 0.25,
             }}
           >
-            <SmartToy sx={{ fontSize: 22 }} />
+            <AutoAwesomeRounded sx={{ fontSize: 22 }} />
           </Box>
-          <Typography variant="h5" fontWeight={800} color="text.primary">
-            {title}
-          </Typography>
-          {paradigm && (
-            <Chip
-              label={paradigm}
-              size="small"
+          <Box>
+            <Typography
+              variant="overline"
               sx={{
-                fontWeight: 700,
-                fontSize: '0.72rem',
-                backgroundColor: theme.palette.mode === 'dark' ? alpha(badgeStyle.border, 0.2) : badgeStyle.bg,
-                color: theme.palette.mode === 'dark' ? '#E0E7FF' : badgeStyle.text,
-                border: `1px solid ${badgeStyle.border}`,
+                color: t.secondary,
+                fontWeight: 800,
+                letterSpacing: '0.09em',
+                display: 'block',
+                lineHeight: 1.2,
               }}
-            />
-          )}
+            >
+              AI Business Assistant
+            </Typography>
+            <Typography
+              variant="h4"
+              sx={{
+                fontFamily: FONT_HEADING,
+                fontWeight: 800,
+                color: t.textPrimary,
+                fontSize: { xs: '1.4rem', sm: '1.65rem' },
+                lineHeight: 1.22,
+                mb: 0.35,
+              }}
+            >
+              {title}
+            </Typography>
+            {subtitle && (
+              <Typography variant="body2" sx={{ color: t.textSecondary, maxWidth: 720 }}>
+                {subtitle}
+              </Typography>
+            )}
+          </Box>
         </Box>
-        <Typography variant="body2" color="text.secondary">
-          {subtitle}
-        </Typography>
+
+        {action && <Box sx={{ flexShrink: 0 }}>{action}</Box>}
       </Box>
 
-      {/* Navigation Tabs */}
-      <Box sx={{ borderBottom: 1, borderColor: 'divider', mt: 2 }}>
+      {/* Responsive 8-Tab Navigation Bar */}
+      <Box
+        sx={{
+          bgcolor: t.paper,
+          border: `1px solid ${t.border}`,
+          borderRadius: 3.5,
+          boxShadow: t.shadowCard,
+          px: { xs: 0.5, sm: 1 },
+          py: 0.5,
+          maxWidth: '100%',
+          overflow: 'hidden',
+        }}
+      >
         <Tabs
-          value={currentTab !== -1 ? currentTab : 0}
+          value={currentTab !== -1 ? currentTab : false}
           onChange={handleTabChange}
           variant="scrollable"
           scrollButtons="auto"
+          allowScrollButtonsMobile
+          aria-label="AI Analytics navigation"
+          TabIndicatorProps={{ style: { display: 'none' } }}
           sx={{
             minHeight: 44,
+            '& .MuiTabs-scrollButtons': {
+              color: t.textSecondary,
+              width: 30,
+              '&.Mui-disabled': { opacity: 0.25 },
+            },
+            '& .MuiTabs-flexContainer': {
+              gap: 0.5,
+            },
             '& .MuiTab-root': {
-              minHeight: 44,
-              fontSize: '0.82rem',
+              minHeight: 40,
+              minWidth: 'auto',
+              px: { xs: 1.5, sm: 1.8 },
+              py: 0.75,
+              borderRadius: 2.5,
+              fontSize: '0.84rem',
               fontWeight: 600,
               textTransform: 'none',
-              px: 2,
+              color: t.textSecondary,
+              transition: 'all 0.18s ease',
+              '&:hover': {
+                bgcolor: t.subtle,
+                color: t.textPrimary,
+              },
+              '&.Mui-selected': {
+                bgcolor: t.primary,
+                color: '#FFFFFF',
+                fontWeight: 700,
+                boxShadow: '0 2px 8px rgba(36, 76, 58, 0.22)',
+              },
             },
           }}
         >
-          {AI_MENU.map((item) => (
-            <Tab key={item.path} label={item.title} />
-          ))}
+          {AI_MENU.map((item) => {
+            const IconComp = TAB_ICONS[item.icon] || HomeRounded;
+            return (
+              <Tab
+                key={item.path}
+                icon={<IconComp sx={{ fontSize: 18 }} />}
+                iconPosition="start"
+                label={item.title}
+              />
+            );
+          })}
         </Tabs>
       </Box>
     </Box>

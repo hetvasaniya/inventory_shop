@@ -3,11 +3,11 @@ import {
   Box, Typography, Paper, Table, TableBody, TableCell, TableContainer,
   TableHead, TableRow, TextField, Button, IconButton, Dialog, DialogTitle,
   DialogContent, DialogActions, Grid, Divider, Chip, TablePagination,
-  CircularProgress, Tooltip
+  CircularProgress, Tooltip, useTheme, alpha
 } from '@mui/material';
 import {
   Visibility, Search, Print, WhatsApp, Email, DateRange,
-  DeleteSweep, WarningAmber
+  DeleteSweep, WarningAmber, CurrencyRupee, Receipt, LocalOffer, Discount
 } from '@mui/icons-material';
 import { useBills, useBillPdf, useDeleteDemoBills } from '../hooks/useBills';
 import api from '../services/api';
@@ -119,8 +119,11 @@ export default function BillHistoryPage() {
     }
   };
 
+  const theme = useTheme();
   const totalBills = billsData?.pagination?.total ?? (billsData?.data?.length || 0);
   const hasDemoBills = billsData?.data?.some((b) => b.billNumber?.startsWith('AI-DEMO'));
+  const filterTotals = billsData?.filterTotals || null;
+  const hasActiveFilter = !!(search || startDate || endDate);
 
   return (
     <Box>
@@ -185,6 +188,105 @@ export default function BillHistoryPage() {
           </Grid>
         </Grid>
       </Paper>
+
+      {/* ── Filter Summary Banner ─────────────────────────────────────────── */}
+      {filterTotals && !isLoading && (
+        <Box
+          sx={{
+            mb: 2,
+            p: { xs: 1.5, sm: 2 },
+            borderRadius: 2,
+            border: `1.5px solid ${hasActiveFilter ? alpha(theme.palette.primary.main, 0.35) : theme.palette.divider}`,
+            bgcolor: hasActiveFilter
+              ? alpha(theme.palette.primary.main, 0.04)
+              : theme.palette.background.paper,
+            display: 'flex',
+            flexWrap: 'wrap',
+            gap: { xs: 1.5, sm: 2 },
+            alignItems: 'center',
+          }}
+        >
+          {/* Label */}
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.8, mr: { sm: 1 } }}>
+            <Receipt sx={{ fontSize: 18, color: hasActiveFilter ? 'primary.main' : 'text.secondary' }} />
+            <Typography variant="body2" fontWeight={700} color={hasActiveFilter ? 'primary.main' : 'text.secondary'}>
+              {hasActiveFilter ? 'Filtered Results' : 'All Bills'}
+            </Typography>
+            {hasActiveFilter && (
+              <Chip
+                label="Filter Active"
+                size="small"
+                color="primary"
+                variant="outlined"
+                sx={{ height: 20, fontSize: '0.68rem', fontWeight: 700 }}
+              />
+            )}
+          </Box>
+
+          <Divider orientation="vertical" flexItem sx={{ display: { xs: 'none', sm: 'block' } }} />
+
+          {/* Total Revenue — prominent */}
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.6 }}>
+            <CurrencyRupee sx={{ fontSize: 20, color: '#8B5CF6' }} />
+            <Box>
+              <Typography variant="caption" color="text.secondary" sx={{ display: 'block', lineHeight: 1.2 }}>
+                Total Revenue
+              </Typography>
+              <Typography variant="subtitle1" fontWeight={800} sx={{ color: '#8B5CF6', lineHeight: 1.2 }}>
+                ₹{filterTotals.totalRevenue.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+              </Typography>
+            </Box>
+          </Box>
+
+          <Divider orientation="vertical" flexItem sx={{ display: { xs: 'none', sm: 'block' } }} />
+
+          {/* Bill count */}
+          <Box>
+            <Typography variant="caption" color="text.secondary" sx={{ display: 'block', lineHeight: 1.2 }}>
+              Bills
+            </Typography>
+            <Typography variant="subtitle2" fontWeight={700} sx={{ lineHeight: 1.2 }}>
+              {filterTotals.billCount.toLocaleString()}
+            </Typography>
+          </Box>
+
+          <Divider orientation="vertical" flexItem sx={{ display: { xs: 'none', sm: 'block' } }} />
+
+          {/* Items sold */}
+          <Box>
+            <Typography variant="caption" color="text.secondary" sx={{ display: 'block', lineHeight: 1.2 }}>
+              Items Sold
+            </Typography>
+            <Typography variant="subtitle2" fontWeight={700} sx={{ lineHeight: 1.2 }}>
+              {filterTotals.totalItems.toLocaleString()}
+            </Typography>
+          </Box>
+
+          <Divider orientation="vertical" flexItem sx={{ display: { xs: 'none', sm: 'block' } }} />
+
+          {/* GST */}
+          <Box>
+            <Typography variant="caption" color="text.secondary" sx={{ display: 'block', lineHeight: 1.2 }}>
+              Total GST
+            </Typography>
+            <Typography variant="subtitle2" fontWeight={700} sx={{ color: '#F59E0B', lineHeight: 1.2 }}>
+              ₹{filterTotals.totalGst.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+            </Typography>
+          </Box>
+
+          <Divider orientation="vertical" flexItem sx={{ display: { xs: 'none', sm: 'block' } }} />
+
+          {/* Discount */}
+          <Box>
+            <Typography variant="caption" color="text.secondary" sx={{ display: 'block', lineHeight: 1.2 }}>
+              Total Discount
+            </Typography>
+            <Typography variant="subtitle2" fontWeight={700} sx={{ color: '#10B981', lineHeight: 1.2 }}>
+              ₹{filterTotals.totalDiscount.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+            </Typography>
+          </Box>
+        </Box>
+      )}
 
       <TableContainer component={Paper} sx={{ borderRadius: 2 }}>
         <Table>
