@@ -71,29 +71,141 @@ const sendEmail = async ({ to, subject, text, html, attachments }) => {
   }
 };
 
+function escapeHtml(str) {
+  return String(str || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
 /**
- * Send a bill as a PDF attachment via email.
+ * Send a bill as a PDF attachment via email with a secure invoice verification link.
  *
  * @param {string} recipientEmail - Customer email
  * @param {Buffer} pdfBuffer - The bill PDF buffer
  * @param {string} billNumber - Bill number for the subject/filename
  * @param {string} shopName - Shop name
+ * @param {object} [options] - Optional invoice verification metadata
+ * @param {number} [options.grandTotal] - Invoice grand total amount
+ * @param {string} [options.verificationUrl] - Secure verification page URL
+ * @param {string} [options.verificationId] - Unique verification ID
+ * @param {Date|string} [options.invoiceDate] - Invoice creation date
  * @returns {Promise<object>}
  */
-const sendBillEmail = async (recipientEmail, pdfBuffer, billNumber, shopName) => {
+const sendBillEmail = async (recipientEmail, pdfBuffer, billNumber, shopName, options = {}) => {
+  const { grandTotal, verificationUrl, verificationId, invoiceDate } = options;
+  const formattedAmount =
+    grandTotal !== undefined && grandTotal !== null
+      ? `₹${Number(grandTotal).toFixed(2)}`
+      : null;
+  const formattedDate = invoiceDate
+    ? new Date(invoiceDate).toLocaleDateString('en-IN', {
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric',
+      })
+    : null;
+
+  const safeShopName = escapeHtml(shopName || 'BizGrow Store');
+  const safeBillNumber = escapeHtml(billNumber);
+  const safeVerificationUrl = verificationUrl ? escapeHtml(verificationUrl) : '';
+  const safeVerificationId = verificationId ? escapeHtml(verificationId) : '';
+
+  const textLines = [
+    `Dear Customer,`,
+    ``,
+    `Thank you for shopping with ${shopName}!`,
+    `Please find your invoice #${billNumber} attached as a PDF.`,
+    ...(formattedAmount ? [`Total Amount: ${formattedAmount}`] : []),
+    ...(formattedDate ? [`Invoice Date: ${formattedDate}`] : []),
+    ...(verificationUrl
+      ? [
+          ``,
+          `Verify your invoice and check its authenticity online:`,
+          verificationUrl,
+          ...(verificationId ? [`Verification ID: ${verificationId}`] : []),
+        ]
+      : []),
+    ``,
+    `Thank you for choosing ${shopName}!`,
+    ``,
+    `Regards,`,
+    `${shopName}`,
+  ];
+
   return sendEmail({
     to: recipientEmail,
-    subject: `Your Invoice ${billNumber} from ${shopName}`,
-    text: `Dear Customer,\n\nPlease find your invoice ${billNumber} attached.\n\nThank you for shopping at ${shopName}!\n\nRegards,\n${shopName}`,
+    subject: `Your Invoice #${billNumber} from ${shopName}`,
+    text: textLines.join('\n'),
     html: `
-      <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
-        <h2 style="color: #333;">Invoice from ${shopName}</h2>
-        <p>Dear Customer,</p>
-        <p>Please find your invoice <strong>${billNumber}</strong> attached to this email.</p>
-        <p>Thank you for shopping with us!</p>
-        <hr style="border: 1px solid #eee;">
-        <p style="color: #666; font-size: 12px;">${shopName} - Computer Generated Invoice</p>
-      </div>
+      <!DOCTYPE html>
+      <html>
+      <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <title>Invoice ${safeBillNumber}</title>
+      </head>
+      <body style="font-family: 'Segoe UI', Arial, sans-serif; background-color: #F7F4EA; margin: 0; padding: 20px; color: #282D2A;">
+        <div style="max-width: 600px; margin: 0 auto; background-color: #FFFFFF; border-radius: 14px; border: 1px solid #E9E4D9; overflow: hidden;">
+          <div style="background-color: #244C3A; padding: 24px 28px; color: #FFFFFF;">
+            <p style="margin: 0 0 4px 0; font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: #D9E6D5;">Digital Invoice</p>
+            <h2 style="margin: 0; font-size: 22px; font-weight: 700;">${safeShopName}</h2>
+          </div>
+
+          <div style="padding: 28px;">
+            <p style="margin-top: 0; font-size: 15px;">Dear Customer,</p>
+            <p style="font-size: 14px; line-height: 1.6; color: #4A4F4B;">
+              Thank you for shopping with <strong>${safeShopName}</strong>. Your invoice PDF is attached to this email for your records.
+            </p>
+
+            <div style="background-color: #F7F4EA; border: 1px solid #E9E4D9; border-radius: 10px; padding: 16px 20px; margin: 20px 0;">
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size: 14px; color: #282D2A;">
+                <tr>
+                  <td style="padding: 5px 0; color: #777B72;">Shop Name</td>
+                  <td style="padding: 5px 0; text-align: right; font-weight: 600;">${safeShopName}</td>
+                </tr>
+                <tr>
+                  <td style="padding: 5px 0; color: #777B72;">Invoice Number</td>
+                  <td style="padding: 5px 0; text-align: right; font-weight: 700;">#${safeBillNumber}</td>
+                </tr>
+                ${formattedDate ? `
+                <tr>
+                  <td style="padding: 5px 0; color: #777B72;">Invoice Date</td>
+                  <td style="padding: 5px 0; text-align: right; font-weight: 600;">${escapeHtml(formattedDate)}</td>
+                </tr>` : ''}
+                ${formattedAmount ? `
+                <tr>
+                  <td style="padding: 8px 0 2px 0; border-top: 1px solid #E9E4D9; font-weight: 700;">Total Amount</td>
+                  <td style="padding: 8px 0 2px 0; border-top: 1px solid #E9E4D9; text-align: right; font-size: 17px; font-weight: 800; color: #244C3A;">${escapeHtml(formattedAmount)}</td>
+                </tr>` : ''}
+              </table>
+            </div>
+
+            ${safeVerificationUrl ? `
+            <div style="text-align: center; margin: 26px 0 20px 0;">
+              <a href="${safeVerificationUrl}" target="_blank" rel="noopener noreferrer" style="display: inline-block; background-color: #244C3A; color: #FFFFFF; text-decoration: none; font-size: 15px; font-weight: 700; padding: 13px 28px; border-radius: 10px;">
+                Verify Invoice
+              </a>
+            </div>
+            <p style="font-size: 12px; color: #777B72; text-align: center; line-height: 1.5; margin: 0 0 18px 0;">
+              Or copy and open this link in your browser:<br>
+              <a href="${safeVerificationUrl}" target="_blank" rel="noopener noreferrer" style="color: #244C3A; word-break: break-all;">${safeVerificationUrl}</a>
+              ${safeVerificationId ? `<br><span>Verification ID: <strong>${safeVerificationId}</strong></span>` : ''}
+            </p>` : ''}
+
+            <p style="font-size: 14px; color: #4A4F4B; margin-bottom: 0;">
+              Thank you for choosing <strong>${safeShopName}</strong>!
+            </p>
+          </div>
+
+          <div style="background-color: #EFECE1; border-top: 1px solid #E9E4D9; padding: 14px 28px; text-align: center;">
+            <p style="margin: 0; font-size: 12px; color: #777B72;">${safeShopName} — Powered by BizGrow</p>
+          </div>
+        </div>
+      </body>
+      </html>
     `,
     attachments: [
       {
@@ -182,20 +294,43 @@ const sendPasswordResetEmail = async (recipientEmail, userName, resetCode) => {
 };
 
 /**
- * Generate a WhatsApp share link for a bill.
+ * Generate a WhatsApp share link for a bill with secure invoice verification URL.
  *
  * @param {string} phone - Customer phone number (10-digit Indian)
  * @param {string} billNumber - Bill number
  * @param {number} grandTotal - Bill total
  * @param {string} shopName - Shop name
+ * @param {string} [verificationUrl] - Secure verification URL
  * @returns {string} WhatsApp deep link URL
  */
-const generateWhatsAppLink = (phone, billNumber, grandTotal, shopName) => {
-  // Prepend India country code if not present
-  const fullPhone = phone.startsWith('91') ? phone : `91${phone}`;
-  const message = encodeURIComponent(
-    `Hi! Here's your invoice from ${shopName}.\n\nBill No: ${billNumber}\nTotal: ₹${grandTotal.toFixed(2)}\n\nThank you for shopping with us!`
-  );
+const generateWhatsAppLink = (phone, billNumber, grandTotal, shopName, verificationUrl = '') => {
+  const digits = String(phone || '').replace(/[^0-9]/g, '');
+  const fullPhone =
+    digits.length === 10
+      ? `91${digits}`
+      : digits.startsWith('91')
+      ? digits
+      : `91${digits}`;
+
+  const lines = [
+    `Thank you for shopping with ${shopName}!`,
+    ``,
+    `Your invoice #${billNumber} is ready.`,
+    ``,
+    `Total Amount: ₹${Number(grandTotal || 0).toFixed(2)}`,
+  ];
+
+  if (verificationUrl) {
+    lines.push(
+      ``,
+      `View your invoice and verify its authenticity:`,
+      verificationUrl
+    );
+  }
+
+  lines.push(``, `Thank you for choosing ${shopName}!`);
+
+  const message = encodeURIComponent(lines.join('\n'));
   return `https://wa.me/${fullPhone}?text=${message}`;
 };
 

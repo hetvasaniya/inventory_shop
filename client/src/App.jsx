@@ -13,6 +13,7 @@ import ProtectedRoute from './components/layout/ProtectedRoute';
 import DashboardPage from './pages/DashboardPage';
 import LoginPage from './pages/LoginPage';
 import RegisterPage from './pages/RegisterPage';
+import VerifyInvoicePage from './pages/VerifyInvoicePage';
 import InventoryPage from './pages/InventoryPage';
 import BillingPage from './pages/BillingPage';
 import BillHistoryPage from './pages/BillHistoryPage';
@@ -69,6 +70,7 @@ function App() {
           <Routes>
             <Route path="/login" element={<LoginPage />} />
             <Route path="/register" element={<RegisterPage />} />
+            <Route path="/verify-invoice/:verificationId" element={<VerifyInvoicePage />} />
             
             <Route path="/" element={<ProtectedRoute><MainLayout /></ProtectedRoute>}>
               <Route index element={<DashboardPage />} />

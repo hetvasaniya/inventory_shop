@@ -3,6 +3,9 @@ const router = express.Router();
 const billController = require('../controllers/billController');
 const { protect, authorize } = require('../middleware/auth');
 
+// Public read-only invoice verification endpoint (no authentication required)
+router.get('/verify/:verificationId', billController.verifyInvoice);
+
 router.use(protect);
 
 router

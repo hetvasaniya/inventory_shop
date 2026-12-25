@@ -119,6 +119,14 @@ const billSchema = new mongoose.Schema(
       type: String,
       default: '',
     },
+    verificationId: {
+      type: String,
+      trim: true,
+    },
+    verificationSignature: {
+      type: String,
+      default: '',
+    },
   },
   {
     timestamps: true,
@@ -151,6 +159,7 @@ billSchema.index({ shop: 1, createdAt: -1 });
 billSchema.index({ shop: 1, billNumber: 1 }, { unique: true });
 billSchema.index({ 'customer.phone': 1 });
 billSchema.index({ shop: 1, billedBy: 1 });
+billSchema.index({ verificationId: 1 }, { unique: true, sparse: true });
 
 const Bill = mongoose.model('Bill', billSchema);
 

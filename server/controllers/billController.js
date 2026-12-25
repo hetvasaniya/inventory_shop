@@ -7,6 +7,12 @@ const Shop = require('../models/Shop');
 const { calculateItemGST, roundTo2 } = require('../utils/gstCalculator');
 const { generateBillPDF } = require('../utils/generateBillPDF');
 const { sendBillEmail, generateWhatsAppLink } = require('../utils/emailService');
+const {
+  ensureBillVerification,
+  verifyInvoiceHmac,
+  resolveClientBaseUrl,
+  sanitizePublicInvoice,
+} = require('../utils/invoiceVerification');
 
 /**
  * POST /api/bills
@@ -175,6 +181,7 @@ const createBill = async (req, res, next) => {
     });
 
     await bill.save(session ? { session } : {});
+    await ensureBillVerification(Bill, bill, { session });
 
     // Update daily income
     const today = new Date();
@@ -413,9 +420,16 @@ const shareBillEmail = async (req, res, next) => {
     }
 
     const shop = await Shop.findById(req.user.shop);
+    await ensureBillVerification(Bill, bill);
+    const verificationUrl = `${resolveClientBaseUrl(req)}/verify-invoice/${bill.verificationId}`;
     const pdfBuffer = await generateBillPDF(bill, shop);
 
-    const result = await sendBillEmail(recipientEmail, pdfBuffer, bill.billNumber, shop.shopName);
+    const result = await sendBillEmail(recipientEmail, pdfBuffer, bill.billNumber, shop.shopName, {
+      grandTotal: bill.grandTotal,
+      verificationUrl,
+      verificationId: bill.verificationId,
+      invoiceDate: bill.createdAt,
+    });
 
     if (result.skipped) {
       return res.status(503).json({
@@ -427,6 +441,7 @@ const shareBillEmail = async (req, res, next) => {
     res.json({
       success: true,
       message: `Bill emailed to ${recipientEmail}`,
+      data: { verificationUrl },
     });
   } catch (error) {
     next(error);
@@ -457,11 +472,19 @@ const shareBillWhatsApp = async (req, res, next) => {
     }
 
     const shop = await Shop.findById(req.user.shop);
-    const link = generateWhatsAppLink(phone, bill.billNumber, bill.grandTotal, shop.shopName);
+    await ensureBillVerification(Bill, bill);
+    const verificationUrl = `${resolveClientBaseUrl(req)}/verify-invoice/${bill.verificationId}`;
+    const link = generateWhatsAppLink(
+      phone,
+      bill.billNumber,
+      bill.grandTotal,
+      shop.shopName,
+      verificationUrl
+    );
 
     res.json({
       success: true,
-      data: { whatsappLink: link },
+      data: { whatsappLink: link, verificationUrl },
     });
   } catch (error) {
     next(error);
@@ -569,6 +592,65 @@ const getCustomers = async (req, res, next) => {
 };
 
 /**
+ * GET /api/bills/verify/:verificationId
+ * Public, read-only endpoint to verify invoice authenticity and integrity using HMAC-SHA256.
+ */
+const verifyInvoice = async (req, res, next) => {
+  try {
+    const { verificationId } = req.params;
+    const normalizedId = typeof verificationId === 'string' ? verificationId.trim() : '';
+
+    if (!normalizedId || normalizedId.length < 8) {
+      return res.status(404).json({
+        success: false,
+        status: 'invalid',
+        verified: false,
+        message: 'This verification link is invalid or incomplete.',
+      });
+    }
+
+    const bill = await Bill.findOne({ verificationId: normalizedId })
+      .populate('shop', 'shopName gstin address')
+      .lean();
+
+    if (!bill) {
+      return res.status(404).json({
+        success: false,
+        status: 'invalid',
+        verified: false,
+        message: 'No matching BizGrow invoice was found for this verification ID.',
+      });
+    }
+
+    const isValid = verifyInvoiceHmac(bill);
+
+    if (!isValid) {
+      return res.json({
+        success: true,
+        status: 'failed',
+        verified: false,
+        verificationId: bill.verificationId,
+        message:
+          'Verification failed. The stored invoice record does not match BizGrow’s original cryptographic signature.',
+        data: sanitizePublicInvoice(bill),
+      });
+    }
+
+    return res.json({
+      success: true,
+      status: 'verified',
+      verified: true,
+      verificationId: bill.verificationId,
+      message:
+        'This invoice is authentic, was issued by BizGrow, and has not been modified.',
+      data: sanitizePublicInvoice(bill),
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
  * DELETE /api/bills/demo
  * Deletes all demo bills starting with AI-DEMO for this shop.
  */
@@ -598,5 +680,6 @@ module.exports = {
   shareBillEmail,
   shareBillWhatsApp,
   getCustomers,
+  verifyInvoice,
   deleteDemoBills,
 };
